@@ -258,7 +258,7 @@ También puedes utilizar Dev Bootstrap sin modificar la configuración principal
 ### 1. Clonar el repositorio
 
 ```bash
-git clone https://github.com/TU_USUARIO/dev-bootstrap.git
+git clone https://github.com/KevinRivera1/dev-bootstrap.git
 
 cd dev-bootstrap
 ```
