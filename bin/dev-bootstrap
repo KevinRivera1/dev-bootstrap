@@ -1,0 +1,124 @@
+
+#!/usr/bin/env bash
+
+set -Eeuo pipefail
+IFS=$'\n\t'
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+source "$ROOT_DIR/lib/logger.sh"
+source "$ROOT_DIR/lib/common.sh"
+source "$ROOT_DIR/lib/backup.sh"
+
+source "$ROOT_DIR/modules/git.sh"
+source "$ROOT_DIR/modules/ssh.sh"
+
+show_help() {
+    cat <<'EOF'
+DEV BOOTSTRAP
+
+Git:
+  git configure
+  git status
+  git doctor
+  git signing enable <public-key> <email>
+  git signing disable
+
+SSH:
+  ssh generate <profile> <email>
+  ssh list
+  ssh public-key <profile>
+  ssh add <profile>
+  ssh test <profile>
+  ssh doctor
+
+Examples:
+  dev-bootstrap git configure
+  dev-bootstrap ssh generate personal dev@example.com
+  dev-bootstrap ssh list
+  dev-bootstrap ssh test personal
+EOF
+}
+
+main() {
+    local module="${1:-help}"
+    local action="${2:-help}"
+
+    case "$module" in
+
+        git)
+            case "$action" in
+                configure)
+                    git_configure
+                    ;;
+                status)
+                    git_status
+                    ;;
+                doctor)
+                    git_doctor
+                    ;;
+                signing)
+                    case "${3:-}" in
+                        enable)
+                            [[ -n "${4:-}" && -n "${5:-}" ]] || {
+                                error "Missing public key or email."
+                                return 1
+                            }
+                            git_signing_enable "$4" "$5"
+                            ;;
+                        disable)
+                            git_signing_disable
+                            ;;
+                        *)
+                            show_help
+                            return 1
+                            ;;
+                    esac
+                    ;;
+                *)
+                    show_help
+                    return 1
+                    ;;
+            esac
+            ;;
+
+        ssh)
+            case "$action" in
+                generate)
+                    ssh_generate_key "${3:-personal}" "${4:-}"
+                    ;;
+                list)
+                    ssh_list_profiles
+                    ;;
+                public-key)
+                    ssh_show_public_key "${3:-personal}"
+                    ;;
+                add)
+                    ssh_add_key "${3:-personal}"
+                    ;;
+                test)
+                    ssh_test_github "${3:-personal}"
+                    ;;
+                doctor)
+                    ssh_doctor
+                    ;;
+                *)
+                    show_help
+                    return 1
+                    ;;
+            esac
+            ;;
+
+        help|-h|--help)
+            show_help
+            ;;
+
+        *)
+            error "Unknown module: $module"
+            show_help
+            return 1
+            ;;
+    esac
+}
+
+main "$@"
