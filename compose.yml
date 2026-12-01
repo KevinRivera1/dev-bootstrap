@@ -1,0 +1,27 @@
+
+services:
+  dev-bootstrap:
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    container_name: dev-bootstrap-lab
+
+    hostname: dev-bootstrap-lab
+
+    working_dir: /workspace
+
+    volumes:
+      # Project files remain on the WSL2 filesystem
+      - ./:/workspace
+
+      # Isolated container home for Git and test SSH keys
+      - dev-bootstrap-home:/home/developer
+
+    stdin_open: true
+    tty: true
+
+    command: sleep infinity
+
+volumes:
+  dev-bootstrap-home:
