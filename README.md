@@ -358,6 +358,22 @@ Agregar la clave:
 ./bin/dev-bootstrap ssh add personal
 ```
 
+### Habilitar nuestra firma de commits
+
+```bash
+./bin/dev-bootstrap git signing enable \
+  ~/.ssh/dev-bootstrap/personal_ed25519.pub \
+  tu_correo@example.com
+```
+
+### Verificamos que la firma se agrego correctamente
+
+```bash
+  git config --global --get gpg.format
+
+  git config --global --get commit.gpgsign
+```
+
 ### Error: GitHub no reconoce la clave
 
 Verificar:
