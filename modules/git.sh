@@ -64,7 +64,7 @@ git_status() {
 git_signing_enable() {
     require_git || return 1
 
-    local public_key="$1"
+    local public_key="${1/#\~/$HOME}"
     local email="$2"
 
     [[ -f "$public_key" ]] || {
@@ -96,6 +96,8 @@ git_signing_enable() {
         printf '%s\n' "$entry" >> "$allowed"
     fi
 
+    public_key="$(realpath "$public_key")" || return 1
+
     git config --global gpg.format ssh
     git config --global user.signingkey "$public_key"
     git config --global gpg.ssh.allowedsignersfile "$allowed"
@@ -107,9 +109,9 @@ git_signing_enable() {
 git_signing_disable() {
     require_git || return 1
 
-    git config --global --unset commit.gpgsign || true
+    git config --global commit.gpgsign false
 
-    success "Automatic Git commit signing disabled."
+    success "Automatic Git commit signing disabled. Signing key settings were preserved."
 }
 
 git_doctor() {

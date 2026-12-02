@@ -64,6 +64,25 @@ ssh_generate_key() {
 
     success "SSH profile configured: $profile"
 
+    # Reuse the identity email for Git's SSH commit signing.
+    if declare -F git_signing_enable >/dev/null 2>&1 && command -v git >/dev/null 2>&1; then
+        git_signing_enable "$key.pub" "$email" || {
+            warning "SSH is ready, but automatic Git signing setup failed."
+            return 1
+        }
+        success "Git SSH commit signing configured automatically."
+    else
+        warning "Git is unavailable; SSH was configured but commit signing was skipped."
+    fi
+
+    # An agent belongs to the caller's session; never start a detached agent
+    # here because its environment cannot be exported back to the parent shell.
+    if [[ -n "${SSH_AUTH_SOCK:-}" ]] && ssh-add -l >/dev/null 2>&1; then
+        ssh-add "$key" || warning "Could not add the key to the current SSH agent."
+    else
+        warning "No active SSH agent detected. AddKeysToAgent is enabled in SSH config."
+    fi
+
     echo
     info "Public key:"
     cat "$key.pub"
