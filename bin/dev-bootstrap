@@ -12,20 +12,26 @@ source "$ROOT_DIR/lib/backup.sh"
 
 source "$ROOT_DIR/modules/git.sh"
 source "$ROOT_DIR/modules/ssh.sh"
+source "$ROOT_DIR/modules/setup.sh"
 
 show_help() {
     cat <<'EOF'
 DEV BOOTSTRAP
 
+General:
+  setup
+  status
+
 Git:
   git configure
   git status
   git doctor
-  git signing enable <public-key> <email>
+  git signing enable [public-key] [email]
   git signing disable
 
 SSH:
-  ssh generate <profile> <email>
+  ssh generate <profile> <email>  (also enables Git signing)
+  ssh setup <profile> <email>
   ssh list
   ssh public-key <profile>
   ssh add <profile>
@@ -33,6 +39,8 @@ SSH:
   ssh doctor
 
 Examples:
+  dev-bootstrap setup
+  dev-bootstrap status
   dev-bootstrap git configure
   dev-bootstrap ssh generate personal dev@example.com
   dev-bootstrap ssh list
@@ -45,6 +53,13 @@ main() {
     local action="${2:-help}"
 
     case "$module" in
+
+        setup)
+            dev_bootstrap_setup
+            ;;
+        status)
+            dev_bootstrap_status
+            ;;
 
         git)
             case "$action" in
@@ -60,11 +75,14 @@ main() {
                 signing)
                     case "${3:-}" in
                         enable)
-                            [[ -n "${4:-}" && -n "${5:-}" ]] || {
-                                error "Missing public key or email."
-                                return 1
-                            }
-                            git_signing_enable "$4" "$5"
+                            local public_key="${4:-}" email="${5:-}"
+                            if [[ -z "$public_key" ]]; then
+                                local profile="${6:-personal}"
+                                public_key="$HOME/.ssh/dev-bootstrap/${profile}_ed25519.pub"
+                            fi
+                            email="${email:-$(git config --global --get user.email || true)}"
+                            [[ -n "$email" ]] || { error "Email missing; configure Git or pass an email."; return 1; }
+                            git_signing_enable "$public_key" "$email"
                             ;;
                         disable)
                             git_signing_disable
@@ -84,6 +102,9 @@ main() {
 
         ssh)
             case "$action" in
+                setup)
+                    ssh_generate_key "${3:-personal}" "${4:-$(git config --global --get user.email || true)}"
+                    ;;
                 generate)
                     ssh_generate_key "${3:-personal}" "${4:-}"
                     ;;
