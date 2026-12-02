@@ -70,6 +70,7 @@ dev-bootstrap/
 │   └── dev-bootstrap
 ├── modules/
 │   ├── git.sh
+│   ├── setup.sh
 │   └── ssh.sh
 ├── lib/
 │   ├── logger.sh
@@ -94,6 +95,33 @@ chmod +x bin/dev-bootstrap
 ./bin/dev-bootstrap help
 ```
 
+## Configuración rápida (recomendado)
+
+Para configurar Git, crear una identidad SSH y habilitar automáticamente la firma local de commits:
+
+```bash
+./bin/dev-bootstrap setup
+```
+
+El asistente solicita nombre, correo y editor de Git, además del perfil SSH (por defecto `personal`). El correo de Git se propone como correo de la identidad SSH para no introducirlo dos veces.
+
+El flujo realiza lo siguiente:
+
+1. Configura la identidad y preferencias globales de Git.
+2. Genera una clave Ed25519 o permite reutilizar una pareja existente.
+3. Configura el perfil en `~/.ssh/config`.
+4. Configura `gpg.format=ssh`, `user.signingkey`, `gpg.ssh.allowedSignersFile` y `commit.gpgsign=true`.
+5. Si ya existe un SSH Agent accesible en la sesión, intenta agregar la identidad.
+6. Muestra un resumen de Git y SSH.
+
+También puedes consultar el estado general en cualquier momento:
+
+```bash
+./bin/dev-bootstrap status
+```
+
+**Seguridad:** una clave existente nunca se sobrescribe. Si ya existe, el asistente solicita confirmación para reutilizarla. La clave privada permanece en `~/.ssh/dev-bootstrap/`.
+
 ## Configuración de Git
 
 ### Configurar identidad
@@ -102,133 +130,92 @@ chmod +x bin/dev-bootstrap
 ./bin/dev-bootstrap git configure
 ```
 
-El programa solicitará:
-
-```text
-Git author name:
-Git email:
-Git editor:
-```
-
-### Consultar configuración
+El programa solicitará nombre, correo y editor. Para consultar la configuración:
 
 ```bash
 ./bin/dev-bootstrap git status
-```
-
-### Diagnosticar Git
-
-```bash
 ./bin/dev-bootstrap git doctor
 ```
 
 ## Configuración SSH
 
-### 1. Generar una identidad SSH
+### Crear perfil y habilitar firma automáticamente
 
 ```bash
 ./bin/dev-bootstrap ssh generate personal juan@example.com
 ```
 
-Se generará una clave Ed25519 asociada al perfil personal.
+Este comando genera o reutiliza la clave, configura el perfil SSH y habilita la firma de commits con esa clave. No es necesario ejecutar después `git signing enable`.
 
-### 2. Consultar perfiles SSH
+También puedes usar el alias explícito:
+
+```bash
+./bin/dev-bootstrap ssh setup personal juan@example.com
+```
+
+Otros comandos:
 
 ```bash
 ./bin/dev-bootstrap ssh list
+./bin/dev-bootstrap ssh public-key personal
+./bin/dev-bootstrap ssh add personal
+./bin/dev-bootstrap ssh test personal
+./bin/dev-bootstrap ssh doctor
 ```
 
-### 3. Mostrar clave pública
+`ssh add` utiliza el agente de la sesión actual. Dev Bootstrap no inicia un agente en un proceso hijo porque sus variables de entorno no podrían propagarse al terminal que invocó el programa. La configuración SSH incluye `AddKeysToAgent yes`.
+
+### Registrar la clave en GitHub
+
+Muestra la clave pública:
 
 ```bash
 ./bin/dev-bootstrap ssh public-key personal
 ```
 
-Copiar el resultado completo.
+Regístrala en https://github.com/settings/ssh/new. Para autenticarte por SSH, añádela como **Authentication Key**. Para que GitHub marque los commits como verificados, añádela también como **Signing Key**. Esta acción en GitHub sigue siendo manual; la herramienta automatiza la configuración local, no accede a tu cuenta.
 
-**IMPORTANTE:** compartir únicamente la clave pública. Nunca compartir la clave privada.
+## Firma de commits mediante SSH
 
-### 4. Registrar la clave en GitHub
-
-Acceder a:
-
-https://github.com/settings/ssh/new
-
-Configurar:
-
-- Title: Dev Bootstrap Personal.
-- Key type: Authentication Key.
-- Key: contenido de la clave pública.
-
-Guardar los cambios.
-
-### 5. Iniciar SSH Agent
+La firma se configura automáticamente con `ssh generate`, `ssh setup` o el asistente `setup`. Si necesitas hacerlo manualmente:
 
 ```bash
-eval "$(ssh-agent -s)"
+./bin/dev-bootstrap git signing enable ~/.ssh/dev-bootstrap/personal_ed25519.pub juan@example.com
 ```
 
-Agregar la identidad:
+Si ya tienes configurados el perfil y el correo global de Git, también puedes omitir los argumentos y usar el perfil `personal`:
 
 ```bash
-./bin/dev-bootstrap ssh add personal
+./bin/dev-bootstrap git signing enable
 ```
 
 Verificar:
 
 ```bash
-ssh-add -l
-```
-
-### 6. Probar conexión con GitHub
-
-```bash
-./bin/dev-bootstrap ssh test personal
-```
-
-Una autenticación correcta mostrará un mensaje similar a:
-
-```text
-Hi USERNAME! You've successfully authenticated,
-but GitHub does not provide shell access.
-```
-
-### 7. Diagnosticar SSH
-
-```bash
-./bin/dev-bootstrap ssh doctor
-```
-
-## Firma de commits mediante SSH
-
-Habilitar la firma:
-
-```bash
-./bin/dev-bootstrap git signing enable \
-  ~/.ssh/dev-bootstrap/personal_ed25519.pub \
-  juan@example.com
-```
-
-Comprobar configuración:
-
-```bash
 git config --global --get gpg.format
-
 git config --global --get commit.gpgsign
 ```
 
-Resultado esperado:
+Para desactivar la firma automática sin borrar la clave ni el resto de la configuración:
 
-```text
-ssh
-true
+```bash
+./bin/dev-bootstrap git signing disable
 ```
 
-Para que GitHub muestre los commits como verificados, también debes registrar la clave pública como una Signing Key:
-
-https://github.com/settings/ssh/new
-
 ## Comandos disponibles
+
+Antes de cada comando se debe escribir esta ruta:
+
+```bash
+./bin/dev-bootstrap <comando>
+```
+
+### Generales
+
+| Comando | Descripción |
+|---|---|
+| `setup` | Asistente de configuración inicial |
+| `status` | Resumen general de Git, SSH y firma |
 
 ### Git
 
@@ -237,18 +224,19 @@ https://github.com/settings/ssh/new
 | `git configure` | Configurar identidad Git |
 | `git status` | Consultar configuración |
 | `git doctor` | Diagnosticar Git |
-| `git signing enable` | Habilitar firma SSH |
-| `git signing disable` | Deshabilitar firma |
+| `git signing enable [public-key] [email]` | Habilitar firma SSH |
+| `git signing disable` | Deshabilitar firma automática |
 
 ### SSH
 
 | Comando | Descripción |
 |---|---|
-| `ssh generate` | Generar identidad SSH |
+| `ssh generate [profile] [email]` | Generar/reutilizar clave y habilitar firma |
+| `ssh setup [profile] [email]` | Alias de configuración SSH |
 | `ssh list` | Listar perfiles |
-| `ssh public-key` | Mostrar clave pública |
-| `ssh add` | Agregar clave al agente |
-| `ssh test` | Probar conexión GitHub |
+| `ssh public-key [profile]` | Mostrar clave pública |
+| `ssh add [profile]` | Agregar clave al agente actual |
+| `ssh test [profile]` | Probar conexión GitHub |
 | `ssh doctor` | Diagnosticar SSH |
 
 ## Instalación mediante Docker
@@ -290,9 +278,7 @@ docker compose exec dev-bootstrap bash
 ### 6. Ejecutar diagnósticos
 
 ```bash
-./bin/dev-bootstrap git doctor
-
-./bin/dev-bootstrap ssh doctor
+./bin/dev-bootstrap status
 ```
 
 ### 7. Detener el laboratorio
@@ -348,15 +334,14 @@ Después generar un perfil:
 
 ### Error: SSH agent unavailable
 
+En la terminal actual, inicia el agente y agrega la identidad:
+
 ```bash
 eval "$(ssh-agent -s)"
-```
-
-Agregar la clave:
-
-```bash
 ./bin/dev-bootstrap ssh add personal
 ```
+
+La sesión debe conservar las variables de entorno exportadas por `ssh-agent`.
 
 ### Habilitar nuestra firma de commits
 
